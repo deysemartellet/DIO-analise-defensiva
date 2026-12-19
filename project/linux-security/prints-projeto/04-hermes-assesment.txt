@@ -1,0 +1,109 @@
+☤ Hermes
+Análise do material fictício
+
+O diretório contém firewall_rules.txt e ssdh-config. O nome do segundo arquivo parece ter uma inversão de letras; o conteúdo, porém, apresenta diretivas de SSH. O README menciona arquivos em lab/ com
+nomes diferentes. Analisei o conteúdo disponível como a configuração pretendida, mas não é possível confirmar que corresponda a uma configuração ativa.
+
+As classificações abaixo consideram o cenário informado. “Probabilidade” depende de as regras estarem aplicadas e de haver conectividade entre a origem e o servidor. Nenhuma alteração foi feita e
+nenhum comando foi executado.
+
+1. Política de entrada permissiva
+
+Achado: a política de entrada indicada é ACCEPT, o que pode aceitar tráfego não bloqueado por uma regra específica.
+
+Evidência: firewall_rules.txt:3 — Política de entrada: ACCEPT.
+
+Impacto: serviços ou portas não listados podem ficar acessíveis, ampliando a superfície de ataque e contrariando a intenção de liberar somente o necessário. Como a sintaxe é fictícia, o comportamento
+exato depende de como essa política seria implementada.
+
+Probabilidade: alta se a política for aplicada literalmente e o servidor puder receber tráfego de redes não confiáveis; a exposição real não é demonstrada pelos arquivos.
+
+Severidade: alta, condicional.
+
+Recomendação: após identificar todos os fluxos necessários, adotar uma política de entrada restritiva e permitir explicitamente apenas serviços e origens aprovados. Planejar a mudança para preservar
+um caminho administrativo e evitar indisponibilidade.
+
+Forma de validação: revisar a política efetiva e confirmar, a partir das redes previstas, que os serviços necessários funcionam e que tráfego não autorizado é bloqueado.
+
+2. Banco de dados permitido de qualquer origem
+
+Achado: a porta TCP 3306 está permitida de qualquer origem, apesar de o banco não dever ser acessível diretamente pela internet.
+
+Evidência: firewall_rules.txt:8 — ALLOW TCP 3306 FROM ANY.
+
+Impacto: se houver um banco escutando nessa porta e a regra estiver ativa, origens não autorizadas poderão alcançar o serviço. Isso expõe o banco a tentativas de acesso e a possíveis falhas de
+segurança, com risco à confidencialidade, integridade e disponibilidade dos dados.
+
+Probabilidade: alta para exposição da porta se a regra for efetiva e houver rota desde redes não confiáveis. A chance de comprometimento depende de controles e configurações do banco que não aparecem
+nos arquivos.
+
+Severidade: alta.
+
+Recomendação: permitir conexões ao banco somente a partir da rede interna ou dos serviços autorizados. Confirmar também que o próprio banco não aceita conexões em interfaces públicas.
+
+Forma de validação: confirmar que aplicações autorizadas conseguem conectar e que origens externas ou não autorizadas não conseguem alcançar a porta.
+
+3. SSH permite login de root e autenticação por senha
+
+Achado: o arquivo permite login direto como root e autenticação por senha. O firewall também permite SSH de qualquer origem; o limite de tentativas está em 12.
+
+Evidência: ssdh-config:4–6 — PermitRootLogin yes, PasswordAuthentication yes, PubkeyAuthentication yes; ssdh-config:9 — MaxAuthTries 12; firewall_rules.txt:5 — TCP 22 de qualquer origem.
+
+Impacto: se o serviço estiver alcançável, o login direto de root aumenta o impacto de uma credencial comprometida. A autenticação por senha permite tentativas contra contas administrativas. O valor
+12 permite mais tentativas por conexão do que uma configuração mais restritiva. A autenticação por chave está habilitada, mas isso não desativa a autenticação por senha.
+
+Probabilidade: média para comprometimento, condicionada à exposição do SSH e à força das credenciais e controles adicionais. A probabilidade de tentativas contra um serviço SSH exposto é maior que a
+de sucesso, que não pode ser estimada pelos arquivos.
+
+Severidade: alta, condicional.
+
+Recomendação: alinhar o SSH ao requisito informado: impedir login direto como root, priorizar autenticação por chave e restringir as origens administrativas. Antes de desativar senhas ou mudar
+regras, testar o acesso por chave e preparar uma forma alternativa de recuperação para não perder o acesso.
+
+Forma de validação: revisar a configuração efetiva; manter a sessão administrativa atual aberta durante qualquer mudança futura; testar uma nova sessão com chave; confirmar que login direto de root,
+autenticação por senha — se desativada — e origens não aprovadas são recusados.
+
+4. HTTP e HTTPS permitidos de qualquer origem
+
+Achado: as portas 80 e 443 são permitidas para qualquer origem, embora as aplicações sejam descritas como internas.
+
+Evidência: firewall_rules.txt:6–7 — TCP 80 e 443 de ANY.
+
+Impacto: se o servidor for alcançável externamente, usuários fora da população prevista poderão alcançar as aplicações. Isso não prova que consigam autenticar ou acessar dados, mas amplia a exposição
+da aplicação.
+
+Probabilidade: média, se não houver outro controle de rede e as portas forem alcançáveis por redes externas.
+
+Severidade: média, condicional. Pode ser apropriada se houver um requisito de acesso público ou remoto que ainda não foi descrito.
+
+Recomendação: limitar o acesso às redes dos funcionários ou ao caminho remoto aprovado, caso as aplicações devam ser internas. Se o acesso externo for necessário, documentar esse requisito e
+considerar os controles de autenticação e acesso da aplicação.
+
+Forma de validação: confirmar que funcionários e serviços autorizados conseguem acessar as aplicações e que origens fora do escopo não conseguem, conforme a política definida.
+
+5. DNS permitido de qualquer origem
+
+Achado: consultas DNS via UDP na porta 53 são permitidas de qualquer origem, mas os arquivos não esclarecem se o servidor é autoritativo ou recursivo.
+
+Evidência: firewall_rules.txt:9 — ALLOW UDP 53 FROM ANY.
+
+Impacto: se o serviço for um resolvedor recursivo acessível a todos, poderá aceitar consultas de origens não previstas e ser abusado. Se for DNS autoritativo público, a exposição pode ser necessária.
+A regra, isoladamente, não demonstra que exista recursão aberta.
+
+Probabilidade: indeterminada sem conhecer a função e a configuração do serviço DNS.
+
+Severidade: média, condicional.
+
+Recomendação: definir se o DNS é interno/recursivo ou autoritativo público. Restringir consultas recursivas às origens autorizadas; permitir consultas públicas somente se forem necessárias para a
+função autoritativa.
+
+Forma de validação: verificar a configuração do serviço e confirmar que clientes autorizados obtêm as respostas necessárias, enquanto consultas recursivas de origens não autorizadas são recusadas.
+
+Observações adicionais de SSH
+
+PermitEmptyPasswords no é uma proteção positiva. X11Forwarding yes só merece mudança se o encaminhamento gráfico não for necessário; seu uso não é esclarecido no cenário. ClientAliveInterval 0
+desativa as verificações periódicas do SSH, mas, sozinho, não prova uma falha nem significa necessariamente que sessões sejam encerradas ou mantidas indefinidamente. Convém decidir uma política de
+sessões ociosas conforme a necessidade operacional.
+
+Prioridade técnica: revisar primeiro o acesso ao banco em 3306, a política de entrada e a exposição/autenticação do SSH. As decisões sobre HTTP/HTTPS e DNS dependem de definir quais origens realmente
+precisam desses serviços.
