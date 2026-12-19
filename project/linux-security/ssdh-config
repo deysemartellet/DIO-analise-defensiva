@@ -1,0 +1,10 @@
+
+# Configuração fictícia do servidor SSH
+Port 22
+PermitRootLogin yes
+PasswordAuthentication yes
+PubkeyAuthentication yes
+PermitEmptyPasswords no
+X11Forwarding yes
+MaxAuthTries 12
+ClientAliveInterval 0
