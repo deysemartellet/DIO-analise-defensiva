@@ -1,9 +1,0 @@
-
-# Regras fictícias de firewall do servidor Nexora
-# Política de entrada: ACCEPT
-
-ALLOW TCP 22 FROM ANY
-ALLOW TCP 80 FROM ANY
-ALLOW TCP 443 FROM ANY
-ALLOW TCP 3306 FROM ANY
-ALLOW UDP 53 FROM ANY
